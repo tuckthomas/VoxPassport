@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import os
+import sys
 import queue
 import re
 import threading
@@ -60,6 +61,7 @@ class HiggsNativeDriver(TtsDriver):
         self._device = int(manifest.driver_options.get("device", 0))
         self._threads = int(manifest.driver_options.get("threads", 4))
         self._lib = None
+        self._dll_directory_handles = []
         self._engine = None
         self._progress_callback = _PROGRESS_FN(lambda *_args: None)
         self._generation_lock = threading.Lock()
@@ -76,10 +78,13 @@ class HiggsNativeDriver(TtsDriver):
         dll_dir = self._dll_path.parent
         cuda_root = os.getenv("CUDA_PATH", "").strip()
         cuda_bin = str(Path(cuda_root) / "bin") if cuda_root and (Path(cuda_root) / "bin").exists() else ""
-        if hasattr(os, "add_dll_directory"):
-            if cuda_bin:
-                os.add_dll_directory(cuda_bin)
-            os.add_dll_directory(str(dll_dir))
+        # CUDA wheels carry runtime DLLs even when no CUDA toolkit is installed.
+        # Keep directory handles alive: closing them removes the loader paths.
+        torch_lib = Path(sys.prefix) / "Lib" / "site-packages" / "torch" / "lib"
+        if hasattr(os, "add_dll_directory") and not self._dll_directory_handles:
+            for directory in (dll_dir, Path(cuda_bin) if cuda_bin else None, torch_lib):
+                if directory is not None and directory.is_dir():
+                    self._dll_directory_handles.append(os.add_dll_directory(str(directory)))
         os.environ["PATH"] = ";".join(
             part for part in (cuda_bin, str(dll_dir), os.environ.get("PATH", "")) if part
         )

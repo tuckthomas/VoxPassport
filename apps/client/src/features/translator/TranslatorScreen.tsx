@@ -19,7 +19,6 @@ import type {
 } from '@/api/contracts';
 import { LiveTranslationClient } from '@/api/liveTranslationClient';
 import { useVoxPassportApi } from '@/api/useVoxPassportApi';
-import { StudioShell } from '@/components/StudioShell';
 import { RaisedButton } from '@/components/RaisedButton';
 import { StatusLight } from '@/components/StatusLight';
 import { useRuntimeTarget } from '@/config/RuntimeTargetContext';
@@ -143,7 +142,7 @@ export default function TranslatorScreen() {
   const destinationName = destination.toLowerCase() === 'ro' ? 'ROMANIAN' : destination.toUpperCase();
 
   return (
-    <StudioShell>
+    <>
     <SafeAreaView style={styles.root}>
       <View style={styles.tabBar}>
         <StudioTab label="Live Mode" icon="◉" active={activeTab === 'live'} onPress={() => setActiveTab('live')} />
@@ -252,7 +251,7 @@ export default function TranslatorScreen() {
         </View>
       ) : null}
     </SafeAreaView>
-    </StudioShell>
+    </>
   );
 }
 

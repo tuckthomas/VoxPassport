@@ -83,6 +83,10 @@ class ManifestTtsAdapter(TtsAdapter):
         except Exception:
             logger.debug("Supervised TTS unload failed for %s", self.manifest.model_id, exc_info=True)
 
+    async def preload(self) -> None:
+        """Physically load the selected model for explicit Ready residency."""
+        await self._ensure_runtime()
+
     async def _ensure_runtime(self) -> str:
         endpoint = await self._supervisor.ensure_active(self.manifest)
         if not self._runtime_capabilities:
@@ -282,4 +286,5 @@ class ManifestTtsAdapter(TtsAdapter):
             await self._ensure_runtime()
             return True
         except Exception:
+            logger.exception("TTS health validation failed for %s", self.manifest.model_id)
             return False

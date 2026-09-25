@@ -1,7 +1,6 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StudioShell } from '@/components/StudioShell';
 import { theme } from '@/theme';
 
 export function Screen({
@@ -9,22 +8,22 @@ export function Screen({
   subtitle,
   children,
   action,
-}: PropsWithChildren<{ title: string; subtitle?: string; action?: ReactNode }>) {
+  hideHeader = false,
+}: PropsWithChildren<{ title: string; subtitle?: string; action?: ReactNode; hideHeader?: boolean }>) {
+  const { width } = useWindowDimensions();
   return (
-    <StudioShell>
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.headerRow}>
+      <ScrollView contentContainerStyle={[styles.content, width < 600 && { padding: 12 }]} keyboardShouldPersistTaps="handled">
+        {!hideHeader ? <View style={styles.headerRow}>
           <View style={styles.headerCopy}>
             <Text style={styles.title}>{title}</Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </View>
           {action}
-        </View>
+        </View> : null}
         {children}
       </ScrollView>
     </SafeAreaView>
-    </StudioShell>
   );
 }
 

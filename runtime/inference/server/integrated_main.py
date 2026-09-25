@@ -66,6 +66,12 @@ class IntegratedLiveTranslatorApp(LiveTranslatorApp):
     async def _start_cascade_runtime(self) -> None:
         if not self.orchestrator._is_active:
             await self.orchestrator.start()
+        if self._runtime_residency == "ready":
+            seen = set()
+            for adapter in (self.orchestrator.tts_adapter_ro, self.orchestrator.tts_adapter_en):
+                if id(adapter) not in seen and hasattr(adapter, "preload"):
+                    seen.add(id(adapter))
+                    await adapter.preload()
         if not self.scheduler._is_monitoring:
             await self.scheduler.start()
         self._touch_runtime_activity()

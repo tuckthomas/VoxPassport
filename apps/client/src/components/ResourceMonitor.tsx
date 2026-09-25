@@ -51,16 +51,18 @@ export function ResourceMonitor() {
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
+      <View style={[styles.header, width < 600 && { flexDirection: 'column', alignItems: 'stretch', gap: 6 }]}>
         <View style={styles.headerLeft}>
           <Pressable accessibilityRole="switch" accessibilityState={{ checked: enabled }} accessibilityLabel={enabled ? 'Disable resource monitor' : 'Enable resource monitor'} onPress={toggleEnabled} style={[styles.power, enabled && styles.powerOn]}><Text style={styles.powerText}>◉</Text></Pressable>
-          <Text style={styles.monitorIcon}>▣</Text><Text style={styles.title}>SYSTEM RESOURCE MONITOR</Text>
+          <Text style={styles.monitorIcon}>▣</Text><Text style={styles.title}>{width < 600 ? 'RESOURCES' : 'SYSTEM RESOURCE MONITOR'}</Text>
         </View>
-        <View style={styles.headerRight}>
-          {compact && enabled ? <Text style={styles.compactReadings}>{formatCompact(gpu, cpu?.usage_percent, memory)}</Text> : null}
+        <View style={[styles.headerRight, width < 600 && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', flexWrap: 'wrap', justifyContent: 'flex-start' }]}>
+          {compact && enabled ? <Text style={[styles.compactReadings, width < 600 && { flexShrink: 1 }]}>{formatCompact(gpu, cpu?.usage_percent, memory)}</Text> : null}
           <StatusLight tone={connected && enabled ? 'green' : 'off'} size={6} />
           <Text style={styles.status}>{enabled ? (connected ? 'Live' : 'Connecting') : 'Off'}</Text>
-          <Pressable accessibilityRole="switch" accessibilityState={{ expanded: !compact }} accessibilityLabel={compact ? 'Expand resource monitor' : 'Minimize resource monitor'} onPress={toggleCollapsed} style={styles.collapse}><Text style={styles.collapseText}>{compact ? '⌃' : '⌄'}</Text></Pressable>
+          <Pressable accessibilityRole="switch" accessibilityState={{ expanded: !compact }} accessibilityLabel={compact ? 'Expand resource monitor' : 'Minimize resource monitor'} onPress={toggleCollapsed} style={styles.collapse}>
+            <View pointerEvents="none" style={[styles.collapseChevron, { transform: [{ translateY: compact ? 2 : -2 }, { rotate: compact ? '225deg' : '45deg' }] }]} />
+          </Pressable>
         </View>
       </View>
       {!compact && enabled ? (
@@ -81,8 +83,9 @@ export function ResourceMonitor() {
 function RuntimeProfiles({ runtime }: { runtime?: Record<string, unknown> }) {
   const profiles = Array.isArray(runtime?.profiles) ? runtime.profiles as Array<Record<string, unknown>> : [];
   const running = profiles.filter((profile) => profile.running === true);
-  const label = running.length ? `${running.length} Running` : 'Idle';
-  const detail = running.length ? running.map((profile) => String(profile.loaded_model_id || profile.profile_id || 'TTS worker')).join(' · ') : 'No TTS worker running';
+  const loaded = running.filter((profile) => typeof profile.loaded_model_id === 'string');
+  const label = loaded.length ? `${loaded.length} Model loaded` : running.length ? 'Worker idle · No model loaded' : 'Idle';
+  const detail = running.length ? running.map((profile) => profile.loaded_model_id ? String(profile.loaded_model_id) : `${profile.profile_id || 'TTS worker'} · No model loaded`).join(' · ') : 'No TTS worker running';
   return <View style={styles.runtimeProfiles}><View style={styles.runtimeHeader}><Text style={styles.runtimeTitle}>▣  TTS RUNTIME PROFILES</Text><Text style={styles.runtimeState}>{label}</Text></View><View style={styles.track}><View style={[styles.fill, { width: running.length ? '100%' : '0%', backgroundColor: '#34d399' }]} /></View><Text style={styles.detail}>{detail}</Text></View>;
 }
 
@@ -107,7 +110,8 @@ const styles = StyleSheet.create({
   power: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }, powerOn: {}, powerText: { color: '#f8fafc', fontSize: 14 }, monitorIcon: { color: '#60a5fa', fontSize: 14 },
   title: { color: '#e2e8f0', fontSize: 13, fontWeight: '800', letterSpacing: 0.65 },
   status: { color: '#64748b', fontFamily: 'monospace', fontSize: 13 }, compactReadings: { color: '#d9e2ef', fontFamily: 'monospace', fontSize: 13 },
-  collapse: { width: 22, height: 20, alignItems: 'center', justifyContent: 'center' }, collapseText: { color: '#94a3b8', fontSize: 15 },
+  collapse: { width: 28, height: 28, flexShrink: 0, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
+  collapseChevron: { width: 8, height: 8, borderRightWidth: 2, borderBottomWidth: 2, borderColor: '#94a3b8' },
   expandedBody: { gap: 10 }, metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, metric: { minWidth: 180, flex: 1, backgroundColor: 'rgba(9,13,22,.72)', borderWidth: 1, borderColor: 'rgba(148,163,184,.12)', borderRadius: 6, padding: 9, gap: 5 },
   metricHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }, metricLabel: { color: '#94a3b8', fontSize: 13, fontWeight: '800' }, metricValue: { color: '#f8fafc', fontFamily: 'monospace', fontSize: 13, fontWeight: '800' },
   track: { height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: '#172033' }, fill: { height: '100%', borderRadius: 3 }, detail: { color: '#64748b', fontFamily: 'monospace', fontSize: 13 },

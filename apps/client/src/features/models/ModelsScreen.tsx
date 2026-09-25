@@ -8,7 +8,6 @@ import { FilterTag } from '@/components/FilterTag';
 import { IconButton } from '@/components/IconButton';
 import { TrashIcon } from '@/components/icons/TrashIcon';
 import { StatusLight } from '@/components/StatusLight';
-import { StudioShell } from '@/components/StudioShell';
 import { WidgetCard } from '@/components/WidgetCard';
 import { useRuntimeTarget } from '@/config/RuntimeTargetContext';
 
@@ -139,14 +138,14 @@ export default function ModelsScreen() {
       : ['Configuration', 'RUNTIME SETTINGS', 'Manage reusable cloud worker profiles and default model storage'];
 
   return (
-    <StudioShell>
-      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-        <View style={styles.panel}>
+    <>
+      <View style={styles.page}>
           <View style={styles.tabs}>
             <TabButton label="▣  Active Engines" selected={tab === 'active'} onPress={() => setTab('active')} />
             <TabButton label="⇩  Model Hub" selected={tab === 'hub'} onPress={() => setTab('hub')} />
             <TabButton label="◎  Configuration" selected={tab === 'configuration'} onPress={() => setTab('configuration')} />
           </View>
+        <View style={styles.panel}>
           <View style={styles.panelHeading}>
             <View style={styles.headingCopy}>
               <View style={styles.headingLine}><Text style={styles.panelTitle}>{heading[0]}</Text><Text style={styles.headingBadge}>{heading[1]}</Text></View>
@@ -155,6 +154,7 @@ export default function ModelsScreen() {
             <Text style={styles.hardwareBadge}>▣ RTX 2070 (8 GB VRAM) · 16-Core CPU · 32 GB RAM</Text>
           </View>
 
+          <ScrollView style={styles.panelScroll} contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
           {tab === 'active' ? <View style={styles.sections}>{CAPABILITIES.map((capability) => (
             <View key={capability} style={styles.section}>
               <Text style={styles.sectionTitle}>{SECTION_TITLES[capability]}</Text>
@@ -202,9 +202,10 @@ export default function ModelsScreen() {
 
           {message ? <Text style={styles.message}>{message}</Text> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
+          </ScrollView>
         </View>
-      </ScrollView>
-    </StudioShell>
+      </View>
+    </>
   );
 }
 
@@ -214,12 +215,12 @@ function TabButton({ label, selected, onPress }: { label: string; selected: bool
 
 function ActiveEngineCard({ model, busy, wide, resident, onLocal, onCloud, onMessage }: { model: ModelEntry; busy: boolean; wide: boolean; resident: boolean; onLocal: () => void; onCloud: () => void; onMessage: (message: string) => void }) {
   const selected = Boolean(model.is_active);
-  const statusTone = model.capability === 'TTS' ? resident ? 'green' : selected ? 'white' : 'red' : selected ? 'green' : 'red';
+  const statusTone = selected ? 'green' : 'red';
   return <WidgetCard active={Boolean(model.is_active)} style={[styles.engineCard, wide && styles.engineCardWide]}>
     <View style={styles.modelTitleRow}><StatusLight tone={statusTone} size={9} /><Text numberOfLines={1} style={styles.modelName}>{shortModelName(model)}</Text><View style={styles.engineIcons}><Text style={styles.engineIcon}>☁</Text><Text style={styles.engineIcon}>⚖</Text></View><DropdownMenu label={`Options for ${model.name || model.model_id}`} items={[{ key: 'cloud', label: 'Cloud Configuration', icon: '☁', disabled: model.capability === 'VAD', onPress: onCloud }, { key: 'delete-local', label: 'Delete Local Model', icon: <TrashIcon size={12} />, disabled: Boolean(model.is_active || model.is_pinned), danger: true, onPress: () => onMessage('Local model deletion requires confirmation from the model options workflow.') }, { key: 'remove-pipeline', label: 'Delete from Pipeline', icon: '⊘', disabled: Boolean(model.is_active), danger: true, onPress: () => onMessage('Switch the active engine before removing this model from the pipeline.') }]} /></View>
-    {model.capability === 'TTS' && selected ? <Text style={[styles.residencyTag, resident ? styles.residentTag : styles.onDemandTag]}>{resident ? 'LOADED IN VRAM' : 'SELECTED · ON DEMAND · NOT LOADED'}</Text> : null}
+    {model.capability === 'TTS' && selected ? <Text style={[styles.residencyTag, resident ? styles.residentTag : styles.onDemandTag]}>{resident ? 'SELECTED · LOADED' : 'SELECTED · NOT LOADED'}</Text> : null}
     <View style={styles.modelInfo}><Text numberOfLines={1} style={styles.modelDescriptor}>{capabilityIcon(model.capability)} {modelDescriptor(model)}</Text><Text style={styles.modelMeta}>{engineMeta(model)}</Text></View>
-    <View style={styles.deployRow}><View style={styles.deployButton}><RaisedButton compact label="▣  LOCAL" latched={selected} disabled={busy} onPress={onLocal} /></View><View style={styles.deployButton}><RaisedButton compact label="☁  CLOUD" disabled={model.capability === 'VAD'} backgroundColor="#0284c7" onPress={onCloud} /></View></View>
+    <View style={styles.deployRow}><View style={styles.deployButton}><RaisedButton indicator compact label="▣  LOCAL" latched={selected || busy} disabled={busy} onPress={onLocal} /></View><View style={styles.deployButton}><RaisedButton indicator compact label="☁  CLOUD" disabled={model.capability === 'VAD'} backgroundColor="#0284c7" onPress={onCloud} /></View></View>
   </WidgetCard>;
 }
 
@@ -275,9 +276,11 @@ function engineMeta(model: ModelEntry) {
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 20 },
-  panel: { backgroundColor: '#101622', borderWidth: 1, borderColor: '#1c2638', borderRadius: 14, overflow: 'hidden' },
-  tabs: { minHeight: 48, flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 18, paddingTop: 12, gap: 8, backgroundColor: '#0c121e', borderBottomWidth: 1, borderBottomColor: '#1c2638' },
+  page: { flex: 1, minHeight: 0, width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 20 },
+  panel: { flex: 1, minHeight: 0, backgroundColor: '#101622', borderWidth: 1, borderColor: '#1c2638', borderBottomLeftRadius: 14, borderBottomRightRadius: 14, overflow: 'hidden' },
+  panelScroll: { flex: 1, minHeight: 0 },
+  panelContent: { flexGrow: 1 },
+  tabs: { flexShrink: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 },
   tabButton: { minWidth: 145, minHeight: 36, paddingHorizontal: 20, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.03)', borderWidth: 1, borderColor: '#1c2638', borderBottomWidth: 0, borderTopLeftRadius: 10, borderTopRightRadius: 10, opacity: 0.75, transform: [{ translateY: 1 }] },
   tabButtonSelected: { backgroundColor: '#101622', borderColor: '#1c2638', opacity: 1 }, tabButtonPressed: { backgroundColor: 'rgba(255,255,255,.06)', opacity: 1 },
   tabLabel: { color: '#64748b', fontSize: 13, fontWeight: '700' }, tabLabelSelected: { color: '#f8fafc' },
@@ -293,7 +296,7 @@ const styles = StyleSheet.create({
   residencyTag: { alignSelf: 'flex-start', fontSize: 13, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, textTransform: 'uppercase', letterSpacing: 0.3, borderWidth: 1 }, residentTag: { color: '#6ee7b7', backgroundColor: 'rgba(16,185,129,.1)', borderColor: 'rgba(16,185,129,.3)' }, onDemandTag: { color: '#60a5fa', backgroundColor: 'rgba(59,130,246,.12)', borderColor: 'rgba(59,130,246,.25)' },
   modelInfo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 2, marginBottom: 4 }, modelDescriptor: { flexShrink: 1, color: '#94a3b8', backgroundColor: '#172030', borderWidth: 1, borderColor: '#1c2638', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, fontSize: 13, fontWeight: '600' }, modelMeta: { color: '#64748b', fontFamily: 'monospace', fontSize: 13 },
   deployRow: { flexDirection: 'row', gap: 7, marginTop: 'auto' }, deployButton: { flex: 1 },
-  hubBody: { padding: 20, gap: 16 }, discovery: { backgroundColor: '#0b0f19', borderWidth: 1, borderColor: '#25334a', borderRadius: 12, padding: 16, gap: 12 }, search: { minHeight: 40, color: '#e2e8f0', borderBottomWidth: 1, borderBottomColor: '#1c2638', fontSize: 13 }, filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, filterDivider: { width: 1, height: 20, backgroundColor: '#25334a' },
+  hubBody: { padding: 20, gap: 16 }, discovery: { backgroundColor: '#0b0f19', borderWidth: 1, borderColor: '#25334a', borderRadius: 12, padding: 16, gap: 12 }, search: { minHeight: 40, color: '#e2e8f0', borderBottomWidth: 1, borderBottomColor: '#1c2638', fontSize: 16 }, filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, filterDivider: { width: 1, height: 20, backgroundColor: '#25334a' },
   hubGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 }, hubCard: { width: '100%', paddingHorizontal: 18, paddingVertical: 16, gap: 14, backgroundColor: '#101622', borderColor: '#25334a', borderRadius: 14, boxShadow: '0 4px 16px rgba(0,0,0,.25)' }, hubCardWide: { width: '48.9%' }, capability: { color: '#60a5fa', backgroundColor: '#122541', borderWidth: 1, borderColor: '#224a78', borderRadius: 3, paddingHorizontal: 8, paddingVertical: 3, fontSize: 13, fontWeight: '800' }, repo: { flexShrink: 1, color: '#93c5fd', backgroundColor: '#14233a', borderWidth: 1, borderColor: '#294c79', borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3, fontSize: 13, fontFamily: 'monospace' }, recommended: { color: '#93c5fd', backgroundColor: 'rgba(59,130,246,.15)', borderWidth: 1, borderColor: 'rgba(59,130,246,.35)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, fontSize: 13, fontWeight: '700' }, hubActions: { flexDirection: 'row', gap: 7, borderTopWidth: 1, borderTopColor: '#1c2638', paddingTop: 10 }, progress: { color: '#93c5fd', fontSize: 13 },
   configurationBody: { padding: 20, gap: 18 }, configurationGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 }, configurationCard: { flex: 1, minWidth: 320, padding: 18, gap: 10 }, configTitle: { color: '#93c5fd', fontSize: 13, fontWeight: '800', letterSpacing: 0.5 }, configCopy: { color: '#94a3b8', fontSize: 13, lineHeight: 18 }, input: { flex: 1, minHeight: 40, color: '#e2e8f0', backgroundColor: '#0b0f19', borderWidth: 1, borderColor: '#25334a', borderRadius: 6, paddingHorizontal: 12, fontSize: 13 }, inlineForm: { flexDirection: 'row', alignItems: 'center', gap: 8 }, folderField: { flex: 1, position: 'relative' }, folderInput: { paddingRight: 44 }, folderButton: { position: 'absolute', right: 12, top: 11 }, folderIcon: { color: '#60a5fa', fontSize: 15, lineHeight: 18 }, checks: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, check: { flexDirection: 'row', alignItems: 'center', gap: 5 }, checkBox: { width: 14, height: 14, borderWidth: 1, borderColor: '#64748b', color: '#ffffff', fontSize: 13, lineHeight: 16, textAlign: 'center' }, checkBoxOn: { backgroundColor: '#2563eb', borderColor: '#60a5fa' }, checkLabel: { color: '#94a3b8', fontSize: 13 }, createButton: { alignItems: 'flex-start' }, endpointCard: { width: '48%', padding: 14 }, empty: { color: '#64748b', fontSize: 13 }, message: { marginHorizontal: 20, marginBottom: 14, color: '#34d399', fontSize: 13 }, error: { marginHorizontal: 20, marginBottom: 14, color: '#f87171', fontSize: 13 },
 });

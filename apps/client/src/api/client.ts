@@ -77,6 +77,13 @@ export class VoxPassportApi {
     return this.request('/api/status');
   }
 
+  setModelResidency(model_residency: 'ready' | 'on_demand'): Promise<{ model_residency: 'ready' | 'on_demand'; models_loaded: boolean }> {
+    return this.request('/api/runtime/residency', {
+      method: 'POST',
+      body: JSON.stringify({ model_residency }),
+    });
+  }
+
   resources(): Promise<ResourceSnapshot> {
     return this.request('/api/resources');
   }

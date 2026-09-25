@@ -31,7 +31,7 @@ for (const file of walk(root)) {
 }
 
 const primitive = readFileSync(raisedButton, 'utf8');
-for (const contract of ['darken(backgroundColor', 'const raisedDepth = compact ? 3 : 6', '0 ${raisedDepth}px 0 ${depth}', 'const depressed = pressed || latched', '0 1px 0 ${depth}', 'accessibilityRole="button"']) {
+for (const contract of ['const fill = depressed ? pressedTint(backgroundColor) : backgroundColor', 'darken(fill', 'const raisedDepth = compact ? 3 : 6', '0 ${raisedDepth}px 0 ${depth}', 'const depressed = pressed || latched', '0 1px 0 ${depth}', 'accessibilityRole="button"']) {
   if (!primitive.includes(contract)) failures.push(`RaisedButton.tsx: missing raised-button contract ${JSON.stringify(contract)}`);
 }
 

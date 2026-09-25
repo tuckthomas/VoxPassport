@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { StudioShell } from '@/components/StudioShell';
 import { AuthProvider } from '@/auth/AuthContext';
 import { RuntimeTargetProvider } from '@/config/RuntimeTargetContext';
 
@@ -8,9 +9,11 @@ export default function RootLayout() {
     <RuntimeTargetProvider>
       <AuthProvider>
         <StatusBar style="light" />
+        <StudioShell>
         <Stack
           screenOptions={{
             headerShown: false,
+            animation: 'none',
             headerStyle: { backgroundColor: '#0b1020' },
             headerTintColor: '#f8fafc',
             contentStyle: { backgroundColor: '#090d16' },
@@ -29,6 +32,7 @@ export default function RootLayout() {
           <Stack.Screen name="reset-password" options={{ title: 'Choose new password' }} />
           <Stack.Screen name="verify-email" options={{ title: 'Verify email' }} />
         </Stack>
+        </StudioShell>
       </AuthProvider>
     </RuntimeTargetProvider>
   );

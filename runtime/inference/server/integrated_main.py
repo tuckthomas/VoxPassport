@@ -24,8 +24,15 @@ from runtime.inference.server.client_http import (
     configure_runtime_client_services,
 )
 from runtime.inference.server.main import LiveTranslatorApp, PROJECT_ROOT
+from runtime.inference.server.voice_conversion_http import VoiceConversionServices
 from runtime.inference.translation_provider_catalog import TranslationStrategyKind
 from runtime.inference.translation_strategy_manager import TranslationStrategyManager
+from runtime.inference.voice_conversion.catalog import create_provider
+from runtime.inference.voice_conversion.installer import VoiceConversionInstaller
+from runtime.inference.voice_conversion.live_controller import LiveVoiceConversionController
+from runtime.inference.voice_conversion.manager import VoiceConversionManager
+from runtime.inference.voice_conversion.profiles import VoiceConversionProfiles
+from runtime.inference.voice_conversion.synthesized import SynthesizedSpeechConverter
 
 
 logger = logging.getLogger("VoxPassportIntegratedDaemon")
@@ -36,6 +43,7 @@ class IntegratedLiveTranslatorApp(LiveTranslatorApp):
 
     def __init__(self, data_dir: Path) -> None:
         super().__init__(data_dir)
+        self._resume_cascade = False
         self.native_audio_bridge = NativeAudioBridge(project_root=PROJECT_ROOT)
         self.native_audio_routing = NativeAudioRoutingStore(
             self.data_dir / "native_audio_routing.json",
@@ -47,10 +55,38 @@ class IntegratedLiveTranslatorApp(LiveTranslatorApp):
             start_cascade=self._start_cascade_runtime,
             cascade_is_active=lambda: bool(self.orchestrator._is_active),
         )
+        self.voice_conversion_installer = VoiceConversionInstaller(self._model_store_dir / "voice-conversion")
+        self.voice_conversion_manager = VoiceConversionManager(
+            state_path=self.data_dir / "voice_conversion.json",
+            profiles=VoiceConversionProfiles(self.profiles_dir),
+            provider_factory=lambda descriptor: create_provider(
+                descriptor,
+                project_root=PROJECT_ROOT,
+                installer=self.voice_conversion_installer,
+                log_dir=self.data_dir / "logs",
+            ),
+            keep_loaded=lambda: self._runtime_residency == "ready",
+        )
+        self.live_voice_conversion = LiveVoiceConversionController(
+            manager=self.voice_conversion_manager,
+            audio_bridge=self.native_audio_bridge,
+            routing_store=self.native_audio_routing,
+            conflict=lambda: "Stop live translation before you start live voice conversion."
+            if self.live_translation_controller.active else None,
+            before_start=self._make_room_for_voice_conversion,
+            after_stop=self._resume_after_voice_conversion,
+        )
+        self.orchestrator.speech_converters = {
+            direction: SynthesizedSpeechConverter(self.voice_conversion_manager).convert
+            for direction in ("outbound", "inbound")
+        }
         self.live_translation_controller = LiveTranslationController(
             strategy_manager=self.translation_strategy_manager,
             audio_bridge=self.native_audio_bridge,
             routing_store=self.native_audio_routing,
+            voice_conversion=self.voice_conversion_manager,
+            conflict=lambda: "Stop live voice conversion before you start live translation."
+            if self.live_voice_conversion.active else None,
         )
         configure_runtime_client_services(RuntimeClientServices(
             translation_strategy_manager=self.translation_strategy_manager,
@@ -61,9 +97,27 @@ class IntegratedLiveTranslatorApp(LiveTranslatorApp):
                 self.orchestrator.remote_language,
             ),
             cascade_should_start_provider=lambda: self._runtime_residency == "ready",
+            voice_conversion=VoiceConversionServices(
+                manager=self.voice_conversion_manager,
+                live=self.live_voice_conversion,
+                installer=self.voice_conversion_installer,
+            ),
         ))
 
+    async def _make_room_for_voice_conversion(self) -> None:
+        """Free the speech models first. An 8 GB GPU can't hold them and a conversion model."""
+
+        self._resume_cascade = bool(self.orchestrator._is_active)
+        await self._stop_cascade_runtime()
+
+    async def _resume_after_voice_conversion(self) -> None:
+        if self._resume_cascade and self._runtime_residency == "ready":
+            self._resume_cascade = False
+            await self._start_cascade_runtime()
+
     async def _start_cascade_runtime(self) -> None:
+        if self.live_voice_conversion.active:
+            raise RuntimeError("Stop live voice conversion before you load the speech models.")
         if not self.orchestrator._is_active:
             await self.orchestrator.start()
         if self._runtime_residency == "ready":
@@ -172,7 +226,11 @@ class IntegratedLiveTranslatorApp(LiveTranslatorApp):
 
     async def stop(self) -> None:
         try:
+            await self.voice_conversion_installer.close()
+            self._resume_cascade = False
+            await self.live_voice_conversion.stop()
             await self.live_translation_controller.stop()
+            await self.voice_conversion_manager.close()
         finally:
             try:
                 await self.translation_strategy_manager.unload()

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "provider_id": "chatterbox",
+  "display_name": "Chatterbox",
+  "description": "Matches a voice from a few seconds of speech. Needs a fast graphics card.",
+  "model_id": "ResembleAI/chatterbox",
+  "capability": "VOICE_CONVERSION",
+  "execution_mode": "local",
+  "adapter": "runtime.inference.voice_conversion.providers.local_worker:LocalWorkerProvider",
+  "runtime_profile": "core",
+  "lifecycle": "preview",
+  "license": {
+    "name": "MIT",
+    "url": "https://github.com/resemble-ai/chatterbox/blob/master/LICENSE"
+  },
+  "features": {
+    "zero_shot": true,
+    "personalized_adaptation": false,
+    "cross_lingual": "unverified",
+    "true_streaming": false,
+    "devices": [
+      "vulkan"
+    ]
+  },
+  "audio": {
+    "preferred_chunk_ms": 160,
+    "lookahead_ms": 50,
+    "model_sample_rate_hz": 16000
+  },
+  "voice": {
+    "sample_rate_hz": 16000,
+    "seconds": 5,
+    "recipe": 1
+  },
+  "engine": {
+    "family": "chatterbox",
+    "mode": "offline",
+    "model_sample_rate_hz": 16000,
+    "context_blocks": 9,
+    "guard_ms": 50,
+    "threads": 6,
+    "request_options": {
+      "num_inference_steps": "6",
+      "seed": "1234"
+    }
+  },
+  "download": {
+    "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/11e3c47bb075d56ca5ecce2a71efd10a912188a9/Chatterbox-GGUF/chatterbox-q8_0.gguf",
+    "size_bytes": 2088399204,
+    "sha256": "45d71d8d248ba831014813bbbbba74c7d786dd9447c02090fe05c44344f69453"
+  }
+}

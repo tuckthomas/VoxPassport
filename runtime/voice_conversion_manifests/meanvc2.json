@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "provider_id": "meanvc2",
+  "display_name": "MeanVC2",
+  "description": "Streams by itself. The smallest work per second of speech, and it can run without a graphics card.",
+  "model_id": "ASLP-lab/MeanVC2",
+  "capability": "VOICE_CONVERSION",
+  "execution_mode": "local",
+  "adapter": "runtime.inference.voice_conversion.providers.local_worker:LocalWorkerProvider",
+  "runtime_profile": "core",
+  "lifecycle": "preview",
+  "license": {
+    "name": "Apache-2.0, with speaker parts under CC BY-SA 3.0",
+    "url": "https://huggingface.co/ASLP-lab/MeanVC2"
+  },
+  "features": {
+    "zero_shot": true,
+    "personalized_adaptation": false,
+    "cross_lingual": "unverified",
+    "true_streaming": true,
+    "devices": [
+      "vulkan",
+      "cpu"
+    ]
+  },
+  "audio": {
+    "preferred_chunk_ms": 160,
+    "lookahead_ms": 40,
+    "model_sample_rate_hz": 16000
+  },
+  "voice": {
+    "sample_rate_hz": 16000,
+    "seconds": 10,
+    "recipe": 1
+  },
+  "engine": {
+    "family": "meanvc2",
+    "mode": "streaming",
+    "model_sample_rate_hz": 16000,
+    "model_latency_ms": 160,
+    "threads": 4
+  },
+  "download": {
+    "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/a27679cead37af35763d022bf632cd024ffaf482/MeanVC2-GGUF/meanvc2-120ms-40ms-q4_k.gguf",
+    "size_bytes": 342368032,
+    "sha256": "29e0b2f519c96242a72632a471eb18f3f3a0f82d699274a40a2974fb196538aa"
+  }
+}

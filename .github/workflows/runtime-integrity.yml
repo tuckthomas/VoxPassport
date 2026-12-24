@@ -25,7 +25,7 @@ jobs:
       - name: Install integrity-test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest pytest-asyncio aiohttp python-dotenv
+          python -m pip install pytest pytest-asyncio aiohttp python-dotenv numpy scipy
 
       - name: Compile Python sources
         run: python -m compileall -q runtime agents tests benchmarks scripts
@@ -54,6 +54,10 @@ jobs:
           tests/test_deployment_config.py
           tests/test_live_translation_controller.py
           tests/test_virtual_audio_driver_overlay.py
+          tests/test_voice_conversion_contract.py
+          tests/test_voice_conversion_manager.py
+          tests/test_voice_conversion_live.py
+          tests/test_voice_conversion_worker.py
 
   account-service:
     runs-on: ubuntu-latest

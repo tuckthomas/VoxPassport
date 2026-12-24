@@ -265,6 +265,7 @@ class ModelCapability(str, enum.Enum):
     VAD = "VAD"
     DIARIZATION = "DIARIZATION"
     DIRECT_SPEECH_TRANSLATION = "DIRECT_SPEECH_TRANSLATION"
+    VOICE_CONVERSION = "VOICE_CONVERSION"
 
 
 class InstallationStatus(str, enum.Enum):

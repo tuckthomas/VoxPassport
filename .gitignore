@@ -94,3 +94,6 @@ Thumbs.db
 # --- Benchmark Runs & Traces ---
 benchmarks/*/results/*.json
 !benchmarks/*/results/.gitkeep
+
+# --- Voice Conversion Benchmark Output ---
+benchmarks/voice_conversion/

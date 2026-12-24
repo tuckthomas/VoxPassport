@@ -17,6 +17,7 @@ from runtime.inference.pipeline.inbound_pipeline import InboundTranslationPipeli
 from runtime.inference.pipeline.outbound_pipeline import OutboundTranslationPipeline
 from runtime.inference.pipeline.phrase_committer import PhraseCommitterConfig
 from runtime.inference.protocol import AudioBus, CaptionEvent, LanguageCode, PipelineMode, TtsMode, VoiceSpec
+from runtime.inference.voice_conversion.synthesized import SpeechConverter
 
 logger = logging.getLogger(__name__)
 
@@ -42,11 +43,14 @@ class DuplexOrchestrator:
         tts_mode: TtsMode = TtsMode.STOCK,
         user_language: LanguageCode = LanguageCode.EN,
         remote_language: LanguageCode = LanguageCode.RO,
+        speech_converters: Optional[dict[str, SpeechConverter]] = None,
     ) -> None:
         self.model_registry = model_registry
         self.metrics = metrics
         self.caption_callback = caption_callback
         self.mode = mode
+        # Optional voice conversion after stock speech, for the outbound and inbound direction.
+        self.speech_converters = speech_converters or {}
         self.tts_mode = tts_mode
         self.user_language = user_language
         self.remote_language = remote_language
@@ -304,6 +308,7 @@ class DuplexOrchestrator:
                 source_language=self.user_language,
                 target_language=self.remote_language,
                 synthesize_audio=synthesize_audio,
+                speech_converter=self.speech_converters.get("outbound"),
             )
         if self.mode in (PipelineMode.FULL_DUPLEX, PipelineMode.INBOUND_TRANSLATION, PipelineMode.CAPTIONS_ONLY):
             self.inbound_pipeline = InboundTranslationPipeline(
@@ -321,6 +326,7 @@ class DuplexOrchestrator:
                 target_language=self.user_language,
                 synthesize_audio=synthesize_audio,
                 diarization_adapter=self.diarization_adapter,
+                speech_converter=self.speech_converters.get("inbound"),
             )
         await self.mic_capture.start()
         await self.conf_capture.start()

@@ -16,9 +16,8 @@ from runtime.inference.native_audio_bridge import (
     NativeAudioCapture,
     NativeAudioCaptureConfig,
 )
-from runtime.inference.native_audio_output import NativeAudioRender, NativeAudioRenderConfig
 from runtime.inference.native_audio_routing import NativeAudioRoutingStore
-from runtime.inference.protocol import LanguageCode
+from runtime.inference.protocol import AudioFrame, LanguageCode
 from runtime.inference.translation_session import (
     SpeechTranslationEvent,
     SpeechTranslationEventType,
@@ -28,6 +27,16 @@ from runtime.inference.translation_session import (
     SpeechTranslationSessionState,
 )
 from runtime.inference.translation_strategy_manager import TranslationStrategyManager
+from runtime.inference.voice_conversion.contract import VoiceConversionError
+from runtime.inference.voice_conversion.manager import VoiceConversionManager
+from runtime.inference.voice_conversion.render import NativeOutput
+from runtime.inference.voice_conversion.stream import VoiceConversionStream
+
+# Providers send a sentence faster than it plays, so this holds a long sentence. Older speech is dropped after that.
+_CONVERSION_CAPACITY_MS = 30_000
+# A gap this long in the provider's audio ends the sentence, so its last sound isn't held back.
+_CONVERSION_IDLE_FLUSH_MS = 200
+_EXPECTED_OUTPUT_RATE = 24_000
 
 
 class LiveTranslationControllerError(RuntimeError):
@@ -57,6 +66,7 @@ class _DirectLeg:
         bridge: NativeAudioBridge,
         render_endpoint_id: str,
         state_callback: Callable[[str, SpeechTranslationEvent], None],
+        voice_conversion: VoiceConversionManager | None = None,
     ) -> None:
         self.name = name
         self.session = session
@@ -64,7 +74,9 @@ class _DirectLeg:
         self.bridge = bridge
         self.render_endpoint_id = render_endpoint_id
         self.state_callback = state_callback
-        self.render: NativeAudioRender | None = None
+        self.voice_conversion = voice_conversion
+        self.render = NativeOutput(bridge, render_endpoint_id)
+        self.conversion: VoiceConversionStream | None = None
         self.capture_task: asyncio.Task | None = None
         self.event_task: asyncio.Task | None = None
         self.frames_forwarded = 0
@@ -72,6 +84,8 @@ class _DirectLeg:
         self._stopping = False
 
     async def start(self) -> None:
+        if self.voice_conversion is not None:
+            await self._open_conversion(_EXPECTED_OUTPUT_RATE)
         self.capture_task = asyncio.create_task(self._capture_loop(), name=f"live-{self.name}-capture")
         self.event_task = asyncio.create_task(self._event_loop(), name=f"live-{self.name}-events")
 
@@ -101,23 +115,32 @@ class _DirectLeg:
                 self.state_callback(self.name, event)
                 if event.event_type == SpeechTranslationEventType.STATE:
                     if event.metadata.get("flush_playback"):
-                        await self._reset_render()
+                        if self.conversion is not None:
+                            self.conversion.interrupt()
+                        await self.render.close()
                     continue
                 if event.event_type != SpeechTranslationEventType.TRANSLATED_AUDIO or event.audio is None:
                     continue
                 chunk = event.audio
-                if self.render is None:
-                    self.render = await NativeAudioRender.open(
-                        self.bridge,
-                        NativeAudioRenderConfig(
-                            endpoint_id=self.render_endpoint_id,
-                            sample_rate_hz=chunk.sample_rate_hz,
-                            channels=chunk.channels,
-                            queue_capacity=16,
-                        ),
-                    )
-                await self.render.write_translated_audio(chunk)
-                self.audio_chunks_rendered += 1
+                frame = AudioFrame(
+                    stream_id="translated-native-output",
+                    sequence=event.sequence,
+                    monotonic_timestamp_ns=AudioFrame.now_ns(),
+                    sample_rate_hz=chunk.sample_rate_hz,
+                    channels=chunk.channels,
+                    sample_format=chunk.sample_format,
+                    data=chunk.data,
+                )
+                if self.voice_conversion is None:
+                    await self._play(frame)
+                    continue
+                try:
+                    if self.conversion.sample_rate_hz != frame.sample_rate_hz and self.conversion.error is None:
+                        await self.conversion.close()
+                        await self._open_conversion(frame.sample_rate_hz)
+                    self.conversion.push(frame)
+                except VoiceConversionError as exc:
+                    self._conversion_failed(exc)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -129,10 +152,30 @@ class _DirectLeg:
                 metadata={"detail": str(exc)},
             ))
 
-    async def _reset_render(self) -> None:
-        current, self.render = self.render, None
-        if current is not None:
-            await current.close()
+    async def _open_conversion(self, sample_rate_hz: int) -> None:
+        self.conversion = await self.voice_conversion.open_stream(
+            sample_rate_hz=sample_rate_hz,
+            sink=self._play,
+            on_error=self._conversion_failed,
+            capacity_ms=_CONVERSION_CAPACITY_MS,
+            idle_flush_ms=_CONVERSION_IDLE_FLUSH_MS,
+        )
+
+    async def _play(self, frame: AudioFrame) -> None:
+        if not self._stopping:
+            await self.render.write(frame)
+            self.audio_chunks_rendered += 1
+
+    def _conversion_failed(self, error: VoiceConversionError) -> None:
+        """Report the failure. Captions go on, and the voice stays silent instead of changing to another one."""
+
+        self.state_callback(self.name, SpeechTranslationEvent(
+            event_type=SpeechTranslationEventType.ERROR,
+            sequence=30_000_000 + self.audio_chunks_rendered,
+            error_code=error.code.value,
+            recoverable=True,
+            metadata={"detail": str(error)},
+        ))
 
     async def stop(self) -> None:
         if self._stopping:
@@ -154,7 +197,9 @@ class _DirectLeg:
                     await task
                 except (asyncio.CancelledError, Exception):
                     pass
-        await self._reset_render()
+        if self.conversion is not None:
+            await self.conversion.close()
+        await self.render.close()
 
 
 class LiveTranslationController:
@@ -166,7 +211,11 @@ class LiveTranslationController:
         strategy_manager: TranslationStrategyManager,
         audio_bridge: NativeAudioBridge,
         routing_store: NativeAudioRoutingStore,
+        voice_conversion: VoiceConversionManager | None = None,
+        conflict: Callable[[], str | None] = lambda: None,
     ) -> None:
+        self.voice_conversion = voice_conversion
+        self._conflict = conflict
         self.strategy_manager = strategy_manager
         self.audio_bridge = audio_bridge
         self.routing_store = routing_store
@@ -198,6 +247,10 @@ class LiveTranslationController:
             "source_caption": self._source_caption,
             "translated_caption": self._translated_caption,
             "leg_captions": dict(self._leg_captions),
+            "voice_conversion": {
+                name: leg.conversion.status_payload() if leg.conversion is not None else None
+                for name, leg in self._legs.items()
+            },
             "state": self._state,
             "error": self._error,
         }
@@ -207,6 +260,8 @@ class LiveTranslationController:
         async with self._lock:
             if self.active:
                 raise LiveTranslationControllerError("a live translation session is already active")
+            if reason := self._conflict():
+                raise LiveTranslationControllerError(reason)
             if self.strategy_manager.state.kind.value != "direct_speech_translation":
                 raise LiveTranslationControllerError(
                     "live native direct session requires an active direct speech translation strategy"
@@ -224,6 +279,8 @@ class LiveTranslationController:
 
             created: list[_DirectLeg] = []
             try:
+                if self._conversion_for("translated_outbound") or self._conversion_for("translated_inbound"):
+                    await self.voice_conversion.warm_up()
                 if config.mode in {"full_duplex", "outbound"}:
                     created.append(await self._create_outbound_leg(config, routing))
                 if config.mode in {"full_duplex", "inbound"}:
@@ -237,6 +294,8 @@ class LiveTranslationController:
                 for leg in created:
                     await leg.stop()
                 self._legs = {}
+                if self.voice_conversion is not None:
+                    await self.voice_conversion.release_if_unused()
                 self._state = "failed"
                 self._error = str(exc)
                 raise LiveTranslationControllerError(str(exc)) from exc
@@ -265,6 +324,7 @@ class LiveTranslationController:
             bridge=self.audio_bridge,
             render_endpoint_id=routing["virtual_microphone_render_endpoint_id"],
             state_callback=self._on_event,
+            voice_conversion=self._conversion_for("translated_outbound"),
         )
 
     async def _create_inbound_leg(self, config: LiveTranslationStartConfig, routing: dict[str, Any]) -> _DirectLeg:
@@ -291,7 +351,14 @@ class LiveTranslationController:
             bridge=self.audio_bridge,
             render_endpoint_id=routing["monitor_render_endpoint_id"],
             state_callback=self._on_event,
+            voice_conversion=self._conversion_for("translated_inbound"),
         )
+
+    def _conversion_for(self, direction: str) -> VoiceConversionManager | None:
+        """Conversion runs only in the directions that the user turned on."""
+
+        manager = self.voice_conversion
+        return manager if manager is not None and getattr(manager.selection, direction) else None
 
     @staticmethod
     def _validate_routing(mode: str, routing: dict[str, Any]) -> None:

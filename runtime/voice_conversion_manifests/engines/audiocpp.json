@@ -1,0 +1,12 @@
+{
+  "version": "0.9.4",
+  "license": "Apache-2.0",
+  "platforms": {
+    "win32": {
+      "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.4/audio-v0.9.4-lib-windows-x64-vulkan-portable.zip",
+      "size_bytes": 30705730,
+      "sha256": "04536d037f665527c2bb9b2e5fbaeeac53cafba82024cda7a427c49dae000a78",
+      "library": "audiocpp.dll"
+    }
+  }
+}

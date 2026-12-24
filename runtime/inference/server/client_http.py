@@ -24,6 +24,10 @@ from runtime.inference.provider_credentials import (
 )
 from runtime.inference.protocol import LanguageCode
 from runtime.inference.server.client_contract import ClientOriginPolicy, build_client_bootstrap
+from runtime.inference.server.voice_conversion_http import (
+    VoiceConversionServices,
+    register_voice_conversion_routes,
+)
 from runtime.inference.translation_provider_catalog import (
     TranslationProviderCatalog,
     serialize_provider_catalog,
@@ -49,6 +53,7 @@ class RuntimeClientServices:
     cascade_should_start_provider: Callable[[], bool]
     provider_credential_store: KeyringProviderCredentialStore | None = None
     provider_credential_resolver: LocalProviderCredentialResolver | None = None
+    voice_conversion: VoiceConversionServices | None = None
 
 
 _RUNTIME_CLIENT_SERVICES: RuntimeClientServices | None = None
@@ -79,6 +84,8 @@ def create_client_cors_middleware(policy: ClientOriginPolicy | None = None) -> w
                     if isinstance(payload, dict):
                         payload["translation_strategy"] = services.translation_strategy_manager.status_payload()
                         payload["live_translation_session"] = services.live_translation_controller.status_payload()
+                        if services.voice_conversion is not None:
+                            payload["voice_conversion"] = await services.voice_conversion.status_payload()
                         response = web.json_response(payload, status=response.status)
                 except Exception:
                     pass
@@ -146,6 +153,7 @@ def register_client_contract_routes(
     live_translation_controller: LiveTranslationController | None = None,
     language_pair_provider: Callable[[], tuple[LanguageCode, LanguageCode]] | None = None,
     cascade_should_start_provider: Callable[[], bool] | None = None,
+    voice_conversion: VoiceConversionServices | None = None,
     provider_credential_store: KeyringProviderCredentialStore | None = None,
     provider_credential_resolver: LocalProviderCredentialResolver | None = None,
 ) -> None:
@@ -159,6 +167,10 @@ def register_client_contract_routes(
     cascade_provider = cascade_should_start_provider or (services.cascade_should_start_provider if services else None)
     credential_store = provider_credential_store or (services.provider_credential_store if services else None)
     credential_resolver = provider_credential_resolver or (services.provider_credential_resolver if services else None)
+
+    conversion = voice_conversion or (services.voice_conversion if services else None)
+    if conversion is not None:
+        register_voice_conversion_routes(app, conversion)
 
     async def client_bootstrap(_request: web.Request) -> web.Response:
         capabilities = await _resolve_provider(capabilities_provider)
@@ -182,6 +194,11 @@ def register_client_contract_routes(
             if live_controller is not None and live_controller.active:
                 return web.json_response(
                     {"error": "stop live translation before changing audio routing"},
+                    status=409,
+                )
+            if conversion is not None and conversion.live.active:
+                return web.json_response(
+                    {"error": "stop live voice conversion before changing audio routing"},
                     status=409,
                 )
             return web.json_response(await routing_store.update(data))
@@ -287,6 +304,11 @@ def register_client_contract_routes(
             if live_controller is not None and live_controller.active:
                 return web.json_response(
                     {"error": "stop live translation before changing strategy"},
+                    status=409,
+                )
+            if conversion is not None and conversion.live.active:
+                return web.json_response(
+                    {"error": "stop live voice conversion before changing strategy"},
                     status=409,
                 )
             try:

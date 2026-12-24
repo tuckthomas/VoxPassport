@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "provider_id": "tone-color",
+  "display_name": "Tone Color",
+  "description": "A very small download from the OpenVoice project. Keeps your own timing and pitch movement.",
+  "model_id": "myshell-ai/OpenVoiceV2",
+  "capability": "VOICE_CONVERSION",
+  "execution_mode": "local",
+  "adapter": "runtime.inference.voice_conversion.providers.local_worker:LocalWorkerProvider",
+  "runtime_profile": "core",
+  "lifecycle": "preview",
+  "license": {
+    "name": "MIT",
+    "url": "https://github.com/myshell-ai/OpenVoice/blob/main/LICENSE"
+  },
+  "features": {
+    "zero_shot": true,
+    "personalized_adaptation": false,
+    "cross_lingual": "unverified",
+    "true_streaming": false,
+    "devices": [
+      "vulkan"
+    ]
+  },
+  "audio": {
+    "preferred_chunk_ms": 160,
+    "lookahead_ms": 30,
+    "model_sample_rate_hz": 22050
+  },
+  "voice": {
+    "sample_rate_hz": 22050,
+    "seconds": 10,
+    "recipe": 1
+  },
+  "engine": {
+    "family": "tone_color_vc",
+    "mode": "offline",
+    "model_sample_rate_hz": 22050,
+    "context_blocks": 5,
+    "guard_ms": 30,
+    "threads": 6,
+    "request_options": {
+      "seed": "1234"
+    }
+  },
+  "download": {
+    "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/11e3c47bb075d56ca5ecce2a71efd10a912188a9/Tone-Color-VC-GGUF/tone-color-vc-f16.gguf",
+    "size_bytes": 65644736,
+    "sha256": "7dcaff0888e2cdc3468a5a402287edb4f04c461e38a0e7ce69bf73a5c227fe70"
+  }
+}

@@ -16,6 +16,7 @@ from runtime.inference.pipeline.audio_capture import AudioCaptureEngine
 from runtime.inference.pipeline.audio_playback import AudioPlaybackEngine
 from runtime.inference.pipeline.phrase_committer import CommittedPhrase, PhraseCommitter, PhraseCommitterConfig
 from runtime.inference.protocol import CaptionEvent, CaptionEventType, LanguageCode, VadEventType, VoiceSpec
+from runtime.inference.voice_conversion.synthesized import SpeechConverter
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ class OutboundTranslationPipeline:
         source_language: LanguageCode = LanguageCode.EN,
         target_language: LanguageCode = LanguageCode.RO,
         synthesize_audio: bool = True,
+        speech_converter: Optional[SpeechConverter] = None,
     ) -> None:
         self.vad_adapter = vad_adapter
         self.asr_adapter = asr_adapter
@@ -48,6 +50,7 @@ class OutboundTranslationPipeline:
         self.source_language = source_language
         self.target_language = target_language
         self.synthesize_audio = synthesize_audio
+        self.speech_converter = speech_converter
         self.voice_spec = voice_spec or VoiceSpec(language=target_language, is_cloned=False)
         self.phrase_committer = PhraseCommitter(
             phrase_config or PhraseCommitterConfig(), self._on_phrase_committed, source_language
@@ -174,9 +177,13 @@ class OutboundTranslationPipeline:
                 return
             first = True
             self.voice_spec.language = self.target_language
-            async for chunk in self.tts_adapter.synthesize_stream(
+            chunks = self.tts_adapter.synthesize_stream(
                 text=translated, language=self.target_language, voice=self.voice_spec
-            ):
+            )
+            # Cloned speech already has the saved voice, so it is never converted again.
+            if self.speech_converter is not None and not self.voice_spec.is_cloned:
+                chunks = self.speech_converter(chunks)
+            async for chunk in chunks:
                 if first:
                     first = False
                     if self._current_utterance_metrics:

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "provider_id": "seed-vc",
+  "display_name": "Seed-VC",
+  "description": "Matches a voice from a few seconds of speech. Needs a fast graphics card.",
+  "model_id": "Plachta/Seed-VC",
+  "capability": "VOICE_CONVERSION",
+  "execution_mode": "local",
+  "adapter": "runtime.inference.voice_conversion.providers.local_worker:LocalWorkerProvider",
+  "runtime_profile": "core",
+  "lifecycle": "preview",
+  "license": {
+    "name": "GPL-3.0",
+    "url": "https://github.com/Plachtaa/seed-vc/blob/main/LICENSE"
+  },
+  "features": {
+    "zero_shot": true,
+    "personalized_adaptation": false,
+    "cross_lingual": "unverified",
+    "true_streaming": false,
+    "devices": [
+      "vulkan"
+    ]
+  },
+  "audio": {
+    "preferred_chunk_ms": 160,
+    "lookahead_ms": 30,
+    "model_sample_rate_hz": 22050
+  },
+  "voice": {
+    "sample_rate_hz": 22050,
+    "seconds": 5,
+    "recipe": 1
+  },
+  "engine": {
+    "family": "seed_vc",
+    "mode": "offline",
+    "model_sample_rate_hz": 22050,
+    "context_blocks": 9,
+    "guard_ms": 30,
+    "threads": 6,
+    "request_options": {
+      "route": "v1_xlsr_hift_vc",
+      "num_inference_steps": "8",
+      "seed": "1234"
+    }
+  },
+  "download": {
+    "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/11e3c47bb075d56ca5ecce2a71efd10a912188a9/SeedVC-MLX-GGUF/seed-vc-mlx-q8_0.gguf",
+    "size_bytes": 3120809440,
+    "sha256": "17aaccb16e230a5b105187b7bccf3a67ec9899047cddac255c335c73091a88c8"
+  }
+}

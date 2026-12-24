@@ -1,0 +1,71 @@
+name: Voice Conversion Models
+
+# Downloads real models and runs them through the worker on Windows. The runner
+# has no GPU, so this checks the sound and the engine binding, not live speed.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "runtime/workers/vc_host/**"
+      - "runtime/inference/voice_conversion/**"
+      - "runtime/voice_conversion_manifests/**"
+      - "benchmarks/voice_conversion_benchmark.py"
+      - ".github/workflows/voice-conversion.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [meanvc2, tone-color]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install aiohttp numpy psutil
+      # The engine library needs the Vulkan loader even on the processor.
+      - name: Add the Vulkan loader
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip -OutFile "$env:RUNNER_TEMP/loader.zip"
+          Expand-Archive "$env:RUNNER_TEMP/loader.zip" "$env:RUNNER_TEMP/loader"
+          $loader = Get-ChildItem "$env:RUNNER_TEMP/loader" -Recurse -Filter vulkan-1.dll | Where-Object FullName -Match '\\x64\\' | Select-Object -First 1
+          Copy-Item $loader.FullName "$env:SystemRoot/System32/vulkan-1.dll"
+      - name: Speak a sentence and a reference
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $names = $voice.GetInstalledVoices().VoiceInfo.Name
+          foreach ($clip in @(@('speech', 48000, 'Good morning. The train to Bucharest leaves at nine, so meet me by the ticket office.', 0),
+                              @('voice', 24000, 'This is the saved voice. It reads one calm sentence, so that the model can learn how it sounds.', -1))) {
+            $voice.SelectVoice($names[$clip[3]])
+            $format = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo($clip[1], 'Sixteen', 'Mono')
+            $voice.SetOutputToWaveFile("$env:RUNNER_TEMP/$($clip[0]).wav", $format)
+            $voice.Speak($clip[2])
+          }
+          $voice.Dispose()
+      - name: Convert the sentence
+        shell: pwsh
+        env:
+          VOXPASSPORT_VC_BACKEND: cpu
+          PROVIDER: ${{ matrix.provider }}
+        run: |
+          $env:VOXPASSPORT_CORE_TTS_PYTHON = (Get-Command python).Source
+          python benchmarks/voice_conversion_benchmark.py --install --check --providers $env:PROVIDER --speech "$env:RUNNER_TEMP/speech.wav" --voice "$env:RUNNER_TEMP/voice.wav" --store "$env:RUNNER_TEMP/store" --output "$env:RUNNER_TEMP/converted"
+          $code = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP/converted/*.log" -Tail 40
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: converted-${{ matrix.provider }}
+          path: ${{ runner.temp }}/converted
+          retention-days: 7

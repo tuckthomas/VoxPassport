@@ -76,5 +76,6 @@ The "Voice Conversion Models" workflow runs MeanVC2 and Tone Color this way on a
 | Date | Model | Machine | Typical work per 160 ms | Slowest 5% | Added delay | Memory |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-24 | MeanVC2 | GitHub Windows runner, CPU only | 70 ms | 117 ms | 390 ms | 515 MB |
+| 2026-12-24 | Tone Color | GitHub Windows runner, CPU only | 13,220 ms | 13,644 ms | Can't keep up | 128 MB |
 
 Not measured yet: any graphics card, Romanian, speaker similarity, video memory, and a call through the virtual microphone.

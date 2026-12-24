@@ -38,6 +38,7 @@ export type RuntimeStatus = {
   models_loaded: boolean;
   translation_strategy?: TranslationStrategyStatus;
   live_translation_session?: LiveTranslationSessionStatus | null;
+  voice_conversion?: VoiceConversionStatus;
 };
 
 export type ResourceSnapshot = {
@@ -194,6 +195,7 @@ export type LiveTranslationSessionStatus = {
   source_caption: string;
   translated_caption: string;
   leg_captions: LiveTranslationLegCaptions;
+  voice_conversion?: Record<string, VoiceConversionStream | null>;
   state: string;
   error: string | null;
 };
@@ -363,3 +365,90 @@ export type SessionControlEvent =
   | { type: 'caption'; kind: 'source_partial' | 'source_final' | 'translation_partial' | 'translation_final'; text: string; sequence: number; timestamp_ms: number }
   | { type: 'latency'; metric: 'capture_to_partial_caption' | 'capture_to_final_translation' | 'capture_to_first_audio'; milliseconds: number }
   | { type: 'error'; code: string; message: string; recoverable: boolean };
+
+export type VoiceConversionError = { code: string; message: string };
+
+export type VoiceConversionStream = {
+  state: 'running' | 'behind' | 'failed' | 'closed';
+  error: VoiceConversionError | null;
+  audio: {
+    input_sample_rate_hz: number;
+    output_sample_rate_hz: number;
+    block_samples: number;
+    algorithmic_latency_ms: number;
+    execution: string;
+  } | null;
+  queued_blocks: number;
+  blocks_converted: number;
+  dropped_blocks: number;
+  underruns: number;
+  interruptions: number;
+  block_ms: number | null;
+  queue_ms_p50: number | null;
+  process_ms_p50: number | null;
+  process_ms_p95: number | null;
+  realtime_factor: number | null;
+  added_latency_ms: number | null;
+};
+
+export type VoiceConversionOutput = 'virtual_microphone' | 'monitor';
+
+export type VoiceConversionLive = {
+  active: boolean;
+  state: 'stopped' | 'opening' | 'running' | 'closing' | 'failed';
+  output: VoiceConversionOutput | null;
+  bypass: boolean;
+  provider_id: string | null;
+  profile_id: string | null;
+  input_bus: string;
+  output_bus: string;
+  capture_sample_rate_hz: number;
+  frames_captured: number;
+  stream: VoiceConversionStream | null;
+  estimated_latency_ms: number | null;
+  error: VoiceConversionError | null;
+};
+
+export type VoiceConversionSettings = {
+  translated_outbound: boolean;
+  translated_inbound: boolean;
+  synthesized: boolean;
+};
+
+export type VoiceConversionStatus = {
+  schema_version: number;
+  selection: VoiceConversionSettings & { provider_id: string | null; profile_id: string | null };
+  configured: boolean;
+  loaded: boolean;
+  changing: boolean;
+  open_streams: number;
+  voice_prepared: boolean;
+  diagnostics: { process_id: number | null; log: string; execution?: string | null; memory_bytes?: number | null } | null;
+  error: VoiceConversionError | null;
+  live: VoiceConversionLive;
+};
+
+export type VoiceConversionProvider = {
+  provider_id: string;
+  display_name: string;
+  description: string;
+  model_id: string;
+  capability: 'VOICE_CONVERSION';
+  execution_mode: string;
+  lifecycle: string;
+  license: { name: string; url: string };
+  features: {
+    zero_shot: boolean;
+    personalized_adaptation: boolean;
+    cross_lingual: 'supported' | 'unsupported' | 'unverified';
+    true_streaming: boolean;
+    devices: string[];
+  };
+  audio: { preferred_chunk_ms: number; lookahead_ms: number; model_sample_rate_hz: number };
+  download_bytes: number | null;
+  installed: boolean;
+  installable: boolean;
+  install: { phase: 'downloading' | 'installed' | 'failed'; percent: number; received_bytes: number; total_bytes: number; error: string | null } | null;
+};
+
+export type VoiceConversionResponse = VoiceConversionStatus & { providers: VoiceConversionProvider[] };

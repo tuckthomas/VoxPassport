@@ -31,6 +31,10 @@ The table below combines the existing documented license snapshot with current m
 | MOSS-TTS v1.5 | Manifest: `verify upstream model terms` | **VERIFY** | **VERIFY** | Current manifest is intentionally unresolved |
 | VoxCPM 2 | Manifest: `verify upstream model terms` | **VERIFY** | **VERIFY** | Current manifest is intentionally unresolved |
 | XTTS-v2 Romanian v2 | Manifest records Coqui Public Model License (CPML) | **VERIFY** | **VERIFY** | Verify CPML plus the Romanian fine-tune/checkpoint terms before release |
+| MeanVC2 (voice conversion) | Manifest: Apache-2.0, with speaker parts under CC BY-SA 3.0 | **VERIFY** | **VERIFY** | Downloaded by the user, not bundled |
+| Tone Color / OpenVoice (voice conversion) | Manifest: MIT | **VERIFY** | **VERIFY** | Downloaded by the user, not bundled |
+| Chatterbox (voice conversion) | Manifest: MIT | **VERIFY** | **VERIFY** | Downloaded by the user, not bundled |
+| Seed-VC (voice conversion) | Manifest: GPL-3.0 | **VERIFY** | **VERIFY** | Copyleft; review before any bundling |
 | Meta SeamlessM4T / SeamlessStreaming research paths | CC BY-NC 4.0 recorded in prior project review | Non-commercial under recorded snapshot; re-check current terms | Restricted under recorded snapshot | Must not be promoted to a commercial default based on old metadata |
 
 ## TTS manifest metadata currently represented in the repository

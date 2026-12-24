@@ -294,6 +294,7 @@ CI proves source/build and hosted virtual-media paths. It does not substitute fo
 - [Google Meet / Conferencing Integration](docs/google-meet-integration.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [TTS Plugin Architecture](docs/tts-plugin-architecture.md)
+- [Voice Conversion](docs/voice-conversion.md)
 - [Model Registry](docs/model-registry.md)
 - [Model Discovery Agent](docs/model-discovery-agent.md)
 - [Model Licenses](docs/model-licenses.md)

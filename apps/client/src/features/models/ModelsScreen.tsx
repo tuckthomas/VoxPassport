@@ -10,6 +10,8 @@ import { TrashIcon } from '@/components/icons/TrashIcon';
 import { StatusLight } from '@/components/StatusLight';
 import { WidgetCard } from '@/components/WidgetCard';
 import { useRuntimeTarget } from '@/config/RuntimeTargetContext';
+import { VoiceConversionModels } from '@/features/voice-conversion/VoiceConversionModels';
+import { useVoiceConversion } from '@/features/voice-conversion/useVoiceConversion';
 
 type ModelTab = 'active' | 'hub' | 'configuration';
 const CAPABILITIES = ['TTS', 'ASR', 'TRANSLATION', 'VAD'] as const;
@@ -29,6 +31,7 @@ export default function ModelsScreen() {
   const api = useVoxPassportApi();
   const target = useRuntimeTarget();
   const { width } = useWindowDimensions();
+  const conversion = useVoiceConversion();
   const [tab, setTab] = useState<ModelTab>('active');
   const [models, setModels] = useState<ModelEntry[]>([]);
   const [progress, setProgress] = useState<Record<string, ModelInstallProgress>>({});
@@ -160,7 +163,12 @@ export default function ModelsScreen() {
               <Text style={styles.sectionTitle}>{SECTION_TITLES[capability]}</Text>
               <View style={styles.engineGrid}>{activeModels.filter((model) => model.capability === capability).map((model) => <ActiveEngineCard key={model.model_id} model={model} busy={busyModel === model.model_id} wide={width >= 1040} resident={model.capability === 'TTS' && loadedTtsModelId === model.model_id} onLocal={() => void activate(model)} onCloud={() => setTab('configuration')} onMessage={setMessage} />)}</View>
             </View>
-          ))}</View> : null}
+          ))}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>5.  VOICE CONVERSION ENGINES</Text>
+              <VoiceConversionModels conversion={conversion} />
+            </View>
+          </View> : null}
 
           {tab === 'hub' ? <View style={styles.hubBody}>
             <View style={styles.discovery}>

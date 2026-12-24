@@ -24,6 +24,7 @@ const palette = {
 const navigation = [
   { href: '/translator', label: 'Translator Studio', icon: '文' },
   { href: '/voice-profiles', label: 'Create Voice Profile', icon: '◉' },
+  { href: '/voice-conversion', label: 'Voice Conversion', icon: '⇄' },
   { href: '/models', label: 'Model Settings', icon: '✣' },
 ] as const;
 

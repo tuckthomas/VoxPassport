@@ -9,7 +9,7 @@ VoxPassport keeps capture, inference, translated output, conference injection, a
 ### `BUS_PHYSICAL_MIC`
 
 - **Source:** physical microphone selected by stable platform endpoint ID.
-- **Consumer:** outbound translation pipeline.
+- **Consumer:** outbound translation pipeline, or live [voice conversion](voice-conversion.md) while that mode runs.
 - **Windows:** WASAPI capture.
 - **macOS:** CoreAudio/AudioQueue physical input.
 - **Linux:** PipeWire/PipeWire-Pulse capture.
@@ -143,6 +143,7 @@ The routing design prevents the most obvious recursive paths structurally:
 
 1. outbound translated TTS goes only to the virtual microphone path;
 2. inbound translated TTS goes only to the local monitor;
+   live voice conversion goes to the virtual microphone, or to the monitor when you try a voice, and never to a bus that is captured;
 3. the virtual microphone is not a valid inbound conference/system-capture source;
 4. the local monitor should be excluded from the selected conference capture path where the platform/session topology permits it;
 5. full acceptance requires real conferencing validation because speaker acoustics, application routing, echo cancellation, and OS mixing can still create physical feedback paths.

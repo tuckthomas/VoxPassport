@@ -18,6 +18,9 @@ import type {
   TranslationStrategiesResponse,
   TranslationStrategyStatus,
   TranslationStrategyValidation,
+  VoiceConversionOutput,
+  VoiceConversionResponse,
+  VoiceConversionSettings,
   VoiceMutationResponse,
   VoiceProfilesResponse,
   VoiceStageResponse,
@@ -82,6 +85,42 @@ export class VoxPassportApi {
       method: 'POST',
       body: JSON.stringify({ model_residency }),
     });
+  }
+
+  voiceConversion(): Promise<VoiceConversionResponse> {
+    return this.request('/api/voice-conversion');
+  }
+
+  activateVoiceConversion(provider_id: string, profile_id: string): Promise<VoiceConversionResponse> {
+    return this.postVoiceConversion('activate', { provider_id, profile_id });
+  }
+
+  updateVoiceConversionSettings(settings: Partial<VoiceConversionSettings>): Promise<VoiceConversionResponse> {
+    return this.postVoiceConversion('settings', settings);
+  }
+
+  releaseVoiceConversion(): Promise<VoiceConversionResponse> {
+    return this.postVoiceConversion('release');
+  }
+
+  installVoiceConversion(provider_id: string): Promise<VoiceConversionResponse> {
+    return this.postVoiceConversion(`providers/${encodeURIComponent(provider_id)}/install`);
+  }
+
+  startLiveVoiceConversion(output: VoiceConversionOutput): Promise<VoiceConversionResponse> {
+    return this.postVoiceConversion('live/start', { output });
+  }
+
+  stopLiveVoiceConversion(): Promise<VoiceConversionResponse> {
+    return this.postVoiceConversion('live/stop');
+  }
+
+  setVoiceConversionBypass(enabled: boolean): Promise<VoiceConversionResponse> {
+    return this.postVoiceConversion('live/bypass', { enabled });
+  }
+
+  private postVoiceConversion(path: string, body?: object): Promise<VoiceConversionResponse> {
+    return this.request(`/api/voice-conversion/${path}`, { method: 'POST', ...(body ? { body: JSON.stringify(body) } : {}) });
   }
 
   resources(): Promise<ResourceSnapshot> {

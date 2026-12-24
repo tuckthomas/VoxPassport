@@ -23,6 +23,7 @@ export default function RootLayout() {
           <Stack.Screen name="translator" options={{ title: 'Translator' }} />
           <Stack.Screen name="models" options={{ title: 'Models & Engines' }} />
           <Stack.Screen name="voice-profiles" options={{ title: 'Voice Profiles' }} />
+          <Stack.Screen name="voice-conversion" options={{ title: 'Voice Conversion' }} />
           <Stack.Screen name="runtime" options={{ title: 'Runtime & Audio' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="account" options={{ title: 'Account' }} />

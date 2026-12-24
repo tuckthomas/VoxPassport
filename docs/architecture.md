@@ -297,6 +297,10 @@ new protocol/model semantics          -> reusable TtsDriver
 new application model branch          -> almost never
 ```
 
+## Voice conversion boundary
+
+Voice conversion is a separate capability with its own manifests, worker and API. It takes sound and returns sound, and it is off by default for translated and synthesized speech. Cloned TTS never goes through it. See [Voice Conversion](voice-conversion.md).
+
 ## Voice-profile boundary
 
 Voice profiles are model-independent persistent assets:
@@ -306,6 +310,7 @@ data/voice_profiles/<profile>/reference.wav
                               reference.txt
                               profile.json
                               translated_sample.wav   # optional preview/cache
+                              vc/<provider>/          # derived for voice conversion, rebuilt from reference.wav
 ```
 
 The exact transcript is optional unless the selected TTS manifest declares it required. Model-specific derived state must not replace the canonical reference recording.
